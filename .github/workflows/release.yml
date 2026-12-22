@@ -15,8 +15,9 @@
 # Tags look like v0.4.0-av.1: upstream's version, then our packaging
 # release. Built without the sdl feature, so it draws with ncurses. Linux
 # builds run in Alpine, so the binaries are static (ncursesw, musl); macOS
-# uses its own ncurses. No Windows: upstream's Windows edition draws with
-# PDCurses on SDL in a window of its own, not in a terminal.
+# uses its own ncurses. Windows x64 and ARM64 (-msvc): upstream's PDCurses
+# binding, linked against PDCurses 3.9's console port (built here with MSVC)
+# instead of PDCurses on SDL, so it runs in the terminal too.
 
 name: release
 
@@ -120,8 +121,61 @@ jobs:
           name: ${{ matrix.target }}
           path: dist/*
 
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: x86_64-pc-windows-msvc, runner: windows-2025, vcarch: x64 }
+          - { target: aarch64-pc-windows-msvc, runner: windows-11-arm, vcarch: arm64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - run: git config --global core.autocrlf false
+        shell: pwsh
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.93.1
+          targets: ${{ matrix.target }}
+
+      # PDCurses 3.9's console port (wincon), static, with MSVC
+      - name: PDCurses
+        shell: pwsh
+        run: |
+          git clone -q https://github.com/wmcbrine/PDCurses.git pdc
+          git -C pdc checkout -q 6c1f95c4fa9f9f105879c2d99dd72a5bf335c046
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          cmd /c "`"$vs\VC\Auxiliary\Build\vcvarsall.bat`" ${{ matrix.vcarch }} && cd pdc && cl /nologo /c /O2 /MT /DPDC_WIDE /DPDC_FORCE_UTF8 /I. pdcurses\*.c wincon\*.c && lib /nologo /out:pdcurses.lib *.obj"
+          if (!(Test-Path pdc\pdcurses.lib)) { exit 1 }
+
+      - name: Build
+        shell: bash
+        working-directory: arcane_fortune
+        run: |
+          RUSTFLAGS="-L native=$(cygpath -w "$GITHUB_WORKSPACE/pdc") -C target-feature=+crt-static" \
+            cargo build --release --target ${{ matrix.target }}
+          ls -la target/${{ matrix.target }}/release/$BIN.exe
+
+      - name: Package
+        shell: bash
+        run: |
+          rm -rf stage && mkdir -p stage dist
+          cp arcane_fortune/target/${{ matrix.target }}/release/$BIN.exe license.txt readme.txt PATCHES.md stage/
+          cp -r arcane_fortune/src/config stage/
+          sh asciiverse/fetch-nn.sh stage
+          (cd stage && 7z a -tzip -bd "../dist/$ID-${{ matrix.target }}.zip" . >/dev/null)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: dist/*
+
   release:
-    needs: [linux, macos]
+    needs: [linux, macos, windows]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4

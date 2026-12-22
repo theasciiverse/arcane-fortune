@@ -51,8 +51,21 @@ the terminal edition (ncurses, without the `sdl` feature). Upstream is the
   built in Alpine, x86-64 and ARM64) and macOS (x86-64 and ARM64), each with
   `config/` and `nn/` beside the binary, plus SHA256SUMS, and .deb, .rpm,
   .apk and Arch packages (installed in `/usr/lib/arcane-fortune`, with
-  `/usr/bin/arcane-fortune` a link). No Windows: upstream's Windows edition
-  draws with PDCurses on SDL in its own window, not in a terminal.
+  `/usr/bin/arcane-fortune` a link). Windows x64 and ARM64 (`-msvc`,
+  `arcane-fortune-<target>.zip`) since v0.4.0-av.2.
 - `asciiverse/nfpm.yaml`: the system packages.
 - `asciiverse/record-preview.sh` and `asciiverse/arcane-fortune.cast`: the
   catalog preview, recorded with hub's `tools/castrec.py`.
+
+## Windows (x64 and ARM64, since v0.4.0-av.2)
+
+- `src/renderer/curses/direct_pdcurses.rs`: upstream's Windows binding
+  links PDCurses' console port (wincon), statically, with user32 and
+  advapi32, instead of PDCurses on SDL2 (SDL2, SDL2main, SDL2_test, ole32,
+  oleaut32, imm32): the game runs in the terminal, as on Linux and macOS.
+  Its own notes at the top of that file describe this wincon build.
+- The release workflow builds PDCurses 3.9 (pinned commit 6c1f95c) with
+  MSVC (`/DPDC_WIDE /DPDC_FORCE_UTF8`, static CRT) and the game with Rust
+  1.93.1 for `x86_64-pc-windows-msvc` and `aarch64-pc-windows-msvc`. Saves
+  and settings stay where `paths.rs` already put them on Windows,
+  `%LOCALAPPDATA%\arcane-fortune`.

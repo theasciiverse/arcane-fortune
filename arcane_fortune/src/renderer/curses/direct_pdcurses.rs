@@ -92,13 +92,11 @@ pub struct cchar_t {
 
 pub type WINDOW = *mut i8;
 
-#[link(name = "SDL2")]
-#[link(name = "SDL2main")]
-#[link(name = "SDL2_test")]
-#[link(name = "ole32")]
-#[link(name = "oleaut32")]
-#[link(name = "imm32")]
-#[link(name = "pdcurses")]
+// Asciiverse: PDCurses' console port (wincon), as the notes above build it,
+// so the game runs in the terminal; was PDCurses on SDL2 in its own window.
+#[link(name = "pdcurses", kind = "static")]
+#[link(name = "user32")]
+#[link(name = "advapi32")]
 extern "C" {
 	pub fn initscr() -> *mut WINDOW;
 	pub fn inch() -> chtype;
