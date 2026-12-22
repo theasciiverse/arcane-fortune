@@ -13,7 +13,11 @@ trap 'rm -rf "$TMP"' EXIT
 curl -sSfL -o "$TMP/af.zip" "$URL"
 echo "$SHA256  $TMP/af.zip" | sha256sum -c - >/dev/null 2>&1 \
   || echo "$SHA256  $TMP/af.zip" | shasum -a 256 -c - >/dev/null
-unzip -q "$TMP/af.zip" 'arcane_fortune_v0_4_0/game/nn/*' -d "$TMP"
+if command -v unzip >/dev/null; then
+  unzip -q "$TMP/af.zip" 'arcane_fortune_v0_4_0/game/nn/*' -d "$TMP"
+else # Windows runners have 7-Zip, not unzip
+  7z x -bd -o"$TMP" "$TMP/af.zip" >/dev/null
+fi
 mkdir -p "$DEST"
 rm -rf "$DEST/nn"
 mv "$TMP/arcane_fortune_v0_4_0/game/nn" "$DEST/nn"
